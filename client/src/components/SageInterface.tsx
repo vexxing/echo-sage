@@ -1,6 +1,6 @@
 import { useState, useRef, useEffect } from "react";
 import { motion, AnimatePresence } from "framer-motion";
-import { Send, Mic, Volume2, VolumeX, Sparkles } from "lucide-react";
+import { Send, Mic, Volume2, VolumeX, Sparkles, MicOff } from "lucide-react";
 import { Input } from "@/components/ui/input";
 import { Button } from "@/components/ui/button";
 import { ScrollArea } from "@/components/ui/scroll-area";
@@ -17,14 +17,48 @@ interface Message {
 
 export function SageInterface() {
   const [messages, setMessages] = useState<Message[]>([
-    { role: "sage", content: "I am the Omni-Sage. Ask me of any world, any warrior, any power." }
+    { role: "sage", content: "I am the Echo-Sage. Ask me of any world, any warrior, any power." }
   ]);
   const [input, setInput] = useState("");
   const [isSpeaking, setIsSpeaking] = useState(false);
   const [voiceEnabled, setVoiceEnabled] = useState(true);
   const [isThinking, setIsThinking] = useState(false);
+  const [isListening, setIsListening] = useState(false);
   const scrollRef = useRef<HTMLDivElement>(null);
+  const recognitionRef = useRef<any>(null);
   const synth = window.speechSynthesis;
+
+  // Initialize speech recognition on mount
+  useEffect(() => {
+    const SpeechRecognition = (window as any).SpeechRecognition || (window as any).webkitSpeechRecognition;
+    if (SpeechRecognition) {
+      recognitionRef.current = new SpeechRecognition();
+      recognitionRef.current.continuous = false;
+      recognitionRef.current.interimResults = false;
+      recognitionRef.current.language = "en-US";
+
+      recognitionRef.current.onstart = () => {
+        setIsListening(true);
+      };
+
+      recognitionRef.current.onresult = (event: any) => {
+        let transcript = "";
+        for (let i = event.resultIndex; i < event.results.length; i++) {
+          transcript += event.results[i][0].transcript;
+        }
+        setInput(transcript.trim());
+      };
+
+      recognitionRef.current.onerror = (event: any) => {
+        console.error("Speech recognition error:", event.error);
+        setIsListening(false);
+      };
+
+      recognitionRef.current.onend = () => {
+        setIsListening(false);
+      };
+    }
+  }, []);
 
   useEffect(() => {
     if (scrollRef.current) {
@@ -35,23 +69,32 @@ export function SageInterface() {
   const speak = (text: string) => {
     if (!voiceEnabled) return;
     
-    // Cancel any current speech
     synth.cancel();
 
     const utterance = new SpeechSynthesisUtterance(text);
     
-    // Try to find a good voice
     const voices = synth.getVoices();
     const preferredVoice = voices.find(v => v.name.includes("Google UK English Male") || v.name.includes("Daniel"));
     if (preferredVoice) utterance.voice = preferredVoice;
     
-    utterance.pitch = 0.8; // Lower pitch for sage effect
+    utterance.pitch = 0.8;
     utterance.rate = 1.0;
     
     utterance.onstart = () => setIsSpeaking(true);
     utterance.onend = () => setIsSpeaking(false);
     
     synth.speak(utterance);
+  };
+
+  const toggleListening = () => {
+    if (!recognitionRef.current) return;
+    
+    if (isListening) {
+      recognitionRef.current.stop();
+      setIsListening(false);
+    } else {
+      recognitionRef.current.start();
+    }
   };
 
   const handleSend = async () => {
@@ -63,7 +106,6 @@ export function SageInterface() {
     setIsThinking(true);
 
     try {
-      // Process with AI
       const response = await querySage(userMsg.content);
       setIsThinking(false);
       
@@ -104,7 +146,7 @@ export function SageInterface() {
               </div>
             </div>
             <div>
-              <h1 className="font-display text-2xl text-white tracking-widest text-glow">OMNI-SAGE</h1>
+              <h1 className="font-display text-2xl text-white tracking-widest text-glow">ECHO-SAGE</h1>
               <p className="font-tech text-xs text-secondary/80 tracking-wider">LEVEL 99 KNOWLEDGE KEEPER</p>
             </div>
           </div>
@@ -198,12 +240,26 @@ export function SageInterface() {
             onChange={(e) => setInput(e.target.value)}
             onKeyDown={(e) => e.key === 'Enter' && handleSend()}
             placeholder="Ask of lore, characters, or power levels..."
-            className="border-none bg-transparent focus-visible:ring-0 text-lg placeholder:text-gray-500 font-tech h-12"
+            className="border-none bg-transparent focus-visible:ring-0 text-lg placeholder:text-gray-500 font-tech h-12 flex-1"
           />
+          
           <Button 
-             size="icon" 
-             className="h-10 w-10 rounded-full bg-secondary text-black hover:bg-secondary/80 hover:scale-105 transition-transform"
-             onClick={handleSend}
+            size="icon" 
+            className={`h-10 w-10 rounded-full transition-all ${
+              isListening 
+                ? 'bg-accent text-black animate-pulse' 
+                : 'bg-primary/40 text-white hover:bg-primary/60'
+            }`}
+            onClick={toggleListening}
+            title={isListening ? "Stop listening" : "Start listening"}
+          >
+            {isListening ? <MicOff className="w-5 h-5" /> : <Mic className="w-5 h-5" />}
+          </Button>
+
+          <Button 
+            size="icon" 
+            className="h-10 w-10 rounded-full bg-secondary text-black hover:bg-secondary/80 hover:scale-105 transition-transform"
+            onClick={handleSend}
           >
             <Send className="w-5 h-5" />
           </Button>
