@@ -21,15 +21,121 @@ const FALLBACKS = [
   "That knowledge is beyond my current clearance level. Or maybe I just forgot.",
 ];
 
+// Jikan API (MAL Wrapper)
 async function searchJikan(query: string): Promise<any | null> {
   try {
     const response = await fetch(`https://api.jikan.moe/v4/characters?q=${encodeURIComponent(query)}&limit=1`);
     const data = await response.json();
     if (data.data && data.data.length > 0) {
-      return data.data[0];
+      return {
+        ...data.data[0],
+        source: "Jikan",
+      };
     }
   } catch (e) {
     console.error("Jikan API Error", e);
+  }
+  return null;
+}
+
+// AniList API (GraphQL)
+async function searchAniList(query: string): Promise<any | null> {
+  try {
+    const graphqlQuery = `
+      query {
+        Character(search: "${query.replace(/"/g, '\\"')}", sort: FAVOURITES_DESC) {
+          id
+          name {
+            full
+            native
+          }
+          image {
+            large
+          }
+          description
+          media(first: 3) {
+            edges {
+              node {
+                title {
+                  english
+                  romaji
+                }
+              }
+            }
+          }
+        }
+      }
+    `;
+
+    const response = await fetch("https://graphql.anilist.co", {
+      method: "POST",
+      headers: {
+        "Content-Type": "application/json",
+      },
+      body: JSON.stringify({
+        query: graphqlQuery,
+      }),
+    });
+
+    const data = await response.json();
+    if (data.data?.Character) {
+      return {
+        ...data.data.Character,
+        source: "AniList",
+      };
+    }
+  } catch (e) {
+    console.error("AniList API Error", e);
+  }
+  return null;
+}
+
+// Search anime titles and info
+async function searchAnimeInfo(query: string): Promise<any | null> {
+  try {
+    const response = await fetch(`https://api.jikan.moe/v4/anime?query=${encodeURIComponent(query)}&limit=1`);
+    const data = await response.json();
+    if (data.data && data.data.length > 0) {
+      const anime = data.data[0];
+      return {
+        title: anime.title,
+        englishTitle: anime.title_english,
+        synopsis: anime.synopsis,
+        image: anime.images?.jpg?.large_image_url,
+        aired: anime.aired?.string,
+        episodes: anime.episodes,
+        score: anime.score,
+        genres: anime.genres?.map((g: any) => g.name) || [],
+        source: "Jikan",
+        type: "anime",
+      };
+    }
+  } catch (e) {
+    console.error("Anime search error", e);
+  }
+  return null;
+}
+
+// Search manga
+async function searchManga(query: string): Promise<any | null> {
+  try {
+    const response = await fetch(`https://api.jikan.moe/v4/manga?query=${encodeURIComponent(query)}&limit=1`);
+    const data = await response.json();
+    if (data.data && data.data.length > 0) {
+      const manga = data.data[0];
+      return {
+        title: manga.title,
+        synopsis: manga.synopsis,
+        image: manga.images?.jpg?.large_image_url,
+        chapters: manga.chapters,
+        status: manga.status,
+        genres: manga.genres?.map((g: any) => g.name) || [],
+        source: "Jikan",
+        type: "manga",
+      };
+    }
+  } catch (e) {
+    console.error("Manga search error", e);
   }
   return null;
 }
@@ -89,21 +195,64 @@ export async function querySage(input: string): Promise<AIResponse> {
     };
   }
 
-  // 3. Fallback to Jikan API (Public Source)
-  // Extract potential character name? Just search the whole query.
-  const onlineData = await searchJikan(input);
-  if (onlineData) {
+  // 3. Multi-API Search (Parallel requests)
+  const [jikanChar, anilistChar, animeInfo, mangaInfo] = await Promise.all([
+    searchJikan(input),
+    searchAniList(input),
+    searchAnimeInfo(input),
+    searchManga(input),
+  ]);
+
+  // Prefer AniList over Jikan for character data
+  const charData = anilistChar || jikanChar;
+
+  if (charData) {
+    const charName = charData.name?.full || charData.name || "Unknown";
+    const charDesc = charData.description || "A figure shrouded in mystery.";
+    const sanitizedDesc = charDesc.replace(/<[^>]*>/g, "").slice(0, 200);
+    
     return {
-      text: `Ah, I see a glimpse of ${onlineData.name} in the outer realms. ${onlineData.about ? onlineData.about.slice(0, 200) + "..." : "A mysterious figure indeed."}`,
+      text: `Ah, I sense the presence of ${charName} across the dimensional rifts. ${sanitizedDesc}`,
       relatedData: {
-        name: onlineData.name,
-        image: onlineData.images?.jpg?.image_url,
-        anime: "Unknown Origin",
+        name: charName,
+        image: charData.image?.large || charData.images?.jpg?.image_url,
+        description: sanitizedDesc,
+        source: charData.source,
+        anime: charData.media?.edges?.[0]?.node?.title?.english || "Multiple Realms",
         role: "Detected Entity",
-        description: onlineData.about || "Data corruption detected...",
-        abilities: ["Unknown"]
+        abilities: ["Unknown"],
       },
-      mood: "serious"
+      mood: "serious",
+    };
+  }
+
+  if (animeInfo) {
+    return {
+      text: `The chronicles of ${animeInfo.title} echo through time. ${animeInfo.synopsis?.slice(0, 150)}... A tale of ${animeInfo.genres?.slice(0, 2).join(" and ")}.`,
+      relatedData: {
+        title: animeInfo.title,
+        image: animeInfo.image,
+        anime: animeInfo.title,
+        description: animeInfo.synopsis?.slice(0, 150),
+        role: `${animeInfo.episodes || "?"} Episodes • Score: ${animeInfo.score}/10`,
+        abilities: animeInfo.genres || [],
+      },
+      mood: "excited",
+    };
+  }
+
+  if (mangaInfo) {
+    return {
+      text: `The manga scrolls reveal: ${mangaInfo.title}. ${mangaInfo.synopsis?.slice(0, 150)}... A ${mangaInfo.genres?.join(", ")} masterpiece.`,
+      relatedData: {
+        title: mangaInfo.title,
+        image: mangaInfo.image,
+        anime: mangaInfo.title,
+        description: mangaInfo.synopsis?.slice(0, 150),
+        role: `${mangaInfo.chapters || "?"} Chapters • Status: ${mangaInfo.status}`,
+        abilities: mangaInfo.genres || [],
+      },
+      mood: "mysterious",
     };
   }
 
