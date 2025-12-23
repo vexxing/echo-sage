@@ -1,5 +1,5 @@
 export interface Character {
-  id: string;
+  id: number;
   name: string;
   anime: string;
   role: string;
@@ -9,7 +9,7 @@ export interface Character {
 }
 
 export interface Lore {
-  id: string;
+  id: number;
   topic: string;
   anime: string;
   description: string;
@@ -18,7 +18,7 @@ export interface Lore {
 export const ANIME_DB: { characters: Character[]; lore: Lore[] } = {
   characters: [
     {
-      id: "char-417",
+      id: 1,
       name: "Lelouch Lamperouge",
       anime: "Code Geass",
       role: "Protagonist / Tactical Genius",
@@ -27,7 +27,7 @@ export const ANIME_DB: { characters: Character[]; lore: Lore[] } = {
       image: "https://cdn.myanimelist.net/images/characters/8/406163.jpg",
     },
     {
-      id: "char-40",
+      id: 2,
       name: "Monkey D. Luffy",
       anime: "One Piece",
       role: "Pirate Captain",
@@ -36,7 +36,7 @@ export const ANIME_DB: { characters: Character[]; lore: Lore[] } = {
       image: "https://cdn.myanimelist.net/images/characters/9/310307.jpg",
     },
     {
-      id: "char-45627",
+      id: 3,
       name: "Levi Ackerman",
       anime: "Attack on Titan",
       role: "Captain / Humanity's Strongest",
@@ -45,7 +45,7 @@ export const ANIME_DB: { characters: Character[]; lore: Lore[] } = {
       image: "https://cdn.myanimelist.net/images/characters/2/241413.jpg",
     },
     {
-      id: "char-71",
+      id: 4,
       name: "L Lawliet",
       anime: "Death Note",
       role: "Detective / Genius",
@@ -54,7 +54,7 @@ export const ANIME_DB: { characters: Character[]; lore: Lore[] } = {
       image: "https://cdn.myanimelist.net/images/characters/10/249647.jpg",
     },
     {
-      id: "char-62",
+      id: 5,
       name: "Roronoa Zoro",
       anime: "One Piece",
       role: "Swordsman / Vice-Captain",
@@ -63,7 +63,7 @@ export const ANIME_DB: { characters: Character[]; lore: Lore[] } = {
       image: "https://cdn.myanimelist.net/images/characters/3/100534.jpg",
     },
     {
-      id: "char-27",
+      id: 6,
       name: "Killua Zoldyck",
       anime: "Hunter x Hunter",
       role: "Hunter / Assassin",
@@ -72,7 +72,7 @@ export const ANIME_DB: { characters: Character[]; lore: Lore[] } = {
       image: "https://cdn.myanimelist.net/images/characters/2/327920.jpg",
     },
     {
-      id: "char-80",
+      id: 7,
       name: "Light Yagami",
       anime: "Death Note",
       role: "Antihero / Kira",
@@ -81,7 +81,7 @@ export const ANIME_DB: { characters: Character[]; lore: Lore[] } = {
       image: "https://cdn.myanimelist.net/images/characters/6/63870.jpg",
     },
     {
-      id: "char-35252",
+      id: 8,
       name: "Rintaro Okabe",
       anime: "Steins;Gate",
       role: "Mad Scientist / Time Traveler",
@@ -90,7 +90,7 @@ export const ANIME_DB: { characters: Character[]; lore: Lore[] } = {
       image: "https://cdn.myanimelist.net/images/characters/3/207633.jpg",
     },
     {
-      id: "char-1",
+      id: 9,
       name: "Goku",
       anime: "Dragon Ball",
       role: "Earth's Savior",
@@ -99,7 +99,7 @@ export const ANIME_DB: { characters: Character[]; lore: Lore[] } = {
       image: "https://cdn.myanimelist.net/images/characters/4/195409.jpg",
     },
     {
-      id: "char-2",
+      id: 10,
       name: "Naruto Uzumaki",
       anime: "Naruto",
       role: "Hokage / Child of Prophecy",
@@ -108,7 +108,7 @@ export const ANIME_DB: { characters: Character[]; lore: Lore[] } = {
       image: "https://cdn.myanimelist.net/images/characters/12/286928.jpg",
     },
     {
-      id: "char-3",
+      id: 11,
       name: "Tanjiro Kamado",
       anime: "Demon Slayer",
       role: "Demon Slayer",
@@ -117,7 +117,7 @@ export const ANIME_DB: { characters: Character[]; lore: Lore[] } = {
       image: "https://cdn.myanimelist.net/images/characters/11/323395.jpg",
     },
     {
-      id: "char-4",
+      id: 12,
       name: "Satoru Gojo",
       anime: "Jujutsu Kaisen",
       role: "Strongest Sorcerer",
@@ -126,7 +126,7 @@ export const ANIME_DB: { characters: Character[]; lore: Lore[] } = {
       image: "https://cdn.myanimelist.net/images/characters/11/327949.jpg",
     },
     {
-      id: "char-5",
+      id: 13,
       name: "Eren Yeager",
       anime: "Attack on Titan",
       role: "Protagonist / Titan Wielder",
@@ -135,7 +135,7 @@ export const ANIME_DB: { characters: Character[]; lore: Lore[] } = {
       image: "https://cdn.myanimelist.net/images/characters/16/405513.jpg",
     },
     {
-      id: "char-6",
+      id: 14,
       name: "Edward Elric",
       anime: "Fullmetal Alchemist",
       role: "Fullmetal Alchemist",
@@ -144,7 +144,7 @@ export const ANIME_DB: { characters: Character[]; lore: Lore[] } = {
       image: "https://cdn.myanimelist.net/images/characters/8/194334.jpg",
     },
     {
-      id: "char-7",
+      id: 15,
       name: "Spike Spiegel",
       anime: "Cowboy Bebop",
       role: "Bounty Hunter",
@@ -155,61 +155,61 @@ export const ANIME_DB: { characters: Character[]; lore: Lore[] } = {
   ],
   lore: [
     {
-      id: "nen",
+      id: 101,
       topic: "Nen",
       anime: "Hunter x Hunter",
       description: "Essential technique used to harness and manipulate life energy (Aura). Physical energy from cells combines with spiritual energy from experience. Basis of all supernatural powers.",
     },
     {
-      id: "chakra",
+      id: 102,
       topic: "Chakra",
       anime: "Naruto",
       description: "Life force present in every living being. Molding physical energy from body cells and spiritual energy from experience enables jutsu. Foundation of ninja powers.",
     },
     {
-      id: "devil-fruits",
+      id: 103,
       topic: "Devil Fruits",
       anime: "One Piece",
       description: "Mysterious fruits granting permanent superhuman powers. Trade-off: eater becomes unable to swim. Powers are permanent and unique to each fruit.",
     },
     {
-      id: "domain-expansion",
+      id: 104,
       topic: "Domain Expansion",
       anime: "Jujutsu Kaisen",
       description: "Pinnacle of Jujutsu Sorcery. Constructs separate barrier space where user's innate technique is guaranteed to hit. Requires immense cursed energy.",
     },
     {
-      id: "haki",
+      id: 105,
       topic: "Haki",
       anime: "One Piece",
       description: "Powerful spiritual force present in all living beings. Three types: Conqueror's (rarest), Observation (sensing), Armament (hardening). Can damage Logia users.",
     },
     {
-      id: "titan-powers",
+      id: 106,
       topic: "Titan Powers",
       anime: "Attack on Titan",
       description: "Nine distinct Titan powers granting superhuman abilities. Obtained by inheriting from previous inheritor or consuming a Titan shifter. Each has unique capabilities.",
     },
     {
-      id: "geass",
+      id: 107,
       topic: "Geass",
       anime: "Code Geass",
       description: "Supernatural power granting users extraordinary abilities. Can be compulsion, precognition, or memory alteration. Users must follow strict rules or power grows uncontrollable.",
     },
     {
-      id: "breathing-styles",
+      id: 108,
       topic: "Breathing Styles",
       anime: "Demon Slayer",
       description: "Combat technique combining physical breathing with concentrated energy. Nine core styles: Water, Flame, Wind, Stone, Thunder, Sun, Mist, Love, Sound.",
     },
     {
-      id: "jujutsu",
+      id: 109,
       topic: "Jujutsu",
       anime: "Jujutsu Kaisen",
       description: "Martial arts technique channeling cursed energy to combat curses. Based on cursed techniques, domain expansion, and strategic power usage.",
     },
     {
-      id: "alchemy",
+      id: 110,
       topic: "Alchemy",
       anime: "Fullmetal Alchemist",
       description: "Scientific art of transforming matter by understanding its molecular structure. Follows law of equivalent exchange: equal value in, equal value out.",

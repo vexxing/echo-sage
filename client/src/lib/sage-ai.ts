@@ -24,54 +24,68 @@ const FALLBACKS = [
 // Query Classification
 type QueryType = "greeting" | "character" | "anime" | "manga" | "lore" | "ability" | "comparison" | "unknown";
 
-function classifyQuery(input: string): QueryType {
-  const lower = input.toLowerCase();
+function classifyQuery(querryinput: string): QueryType {
+  const lower = querryinput.toLowerCase();
 
-  // Greeting detection
   if (lower.match(/^(hi|hello|hey|greetings|what's\s?up|yo)/)) {
     return "greeting";
   }
 
-  // Ability/Power detection
-  if (lower.match(/\b(ability|power|skill|technique|move|jutsu|breathi ng|style|form|transformation)\b/i)) {
+  if (lower.match(/\b(ability|power|skill|technique|move|jutsu|breathing|style|form|transformation)\b/i)) {
     return "ability";
   }
 
-  // Comparison detection
   if (lower.match(/\b(vs|versus|who.*stronger|who.*win|fight.*who)\b/i)) {
     return "comparison";
   }
 
-  // Anime series detection
   if (lower.match(/\b(anime|series|show|episode|season|arc)\b/i) || 
       lower.match(/\b(bleach|naruto|gintama|godzilla|jujutsu|kaisen|fruits\s?basket|clannad)\b/i)) {
     return "anime";
   }
 
-  // Manga detection
   if (lower.match(/\b(manga|chapter|issue|comic)\b/i)) {
     return "manga";
   }
 
-  // Lore/Concept detection
   if (lower.match(/\b(what\s?is|explain|define|concept|system|power\s?system|world|universe)\b/i) ||
       lower.match(/\b(nen|chakra|devil\s?fruit|domain\s?expansion|haki|geass|breathing|alchemy)\b/i)) {
     return "lore";
   }
 
-  // Character detection (who, tell me about, etc.)
   if (lower.match(/\b(who\s?is|who\s?are|tell.*about|character|protagonist|hero|villain)\b/i)) {
     return "character";
   }
 
-  // Default to character for name-like queries
   return "character";
 }
 
-// Jikan API (MAL Wrapper)
-async function searchJikan(query: string): Promise<any | null> {
+// Check exact match against local database keys
+function checkExactDBMatch(querryinput: string, type: "character" | "lore"): Character | Lore | null {
+  const lower = querryinput.toLowerCase();
+
+  if (type === "character") {
+    const dbkey = ANIME_DB.characters.find(c => 
+      c.name.toLowerCase() === lower || 
+      c.name.toLowerCase().split(' ')[0] === lower
+    );
+    return dbkey || null;
+  }
+
+  if (type === "lore") {
+    const dbkey = ANIME_DB.lore.find(l => 
+      l.topic.toLowerCase() === lower
+    );
+    return dbkey || null;
+  }
+
+  return null;
+}
+
+// Jikan API Character Search
+async function searchJikan(querryinput: string): Promise<any | null> {
   try {
-    const response = await fetch(`https://api.jikan.moe/v4/characters?q=${encodeURIComponent(query)}&limit=1`);
+    const response = await fetch(`https://api.jikan.moe/v4/characters?q=${encodeURIComponent(querryinput)}&limit=1`);
     const data = await response.json();
     if (data.data && data.data.length > 0) {
       return {
@@ -86,12 +100,12 @@ async function searchJikan(query: string): Promise<any | null> {
   return null;
 }
 
-// AniList API (GraphQL)
-async function searchAniList(query: string): Promise<any | null> {
+// AniList API Character Search
+async function searchAniList(querryinput: string): Promise<any | null> {
   try {
     const graphqlQuery = `
       query {
-        Character(search: "${query.replace(/"/g, '\\"')}", sort: FAVOURITES_DESC) {
+        Character(search: "${querryinput.replace(/"/g, '\\"')}", sort: FAVOURITES_DESC) {
           id
           name {
             full
@@ -139,10 +153,10 @@ async function searchAniList(query: string): Promise<any | null> {
   return null;
 }
 
-// Search anime titles and info
-async function searchAnimeInfo(query: string): Promise<any | null> {
+// Search Anime Info
+async function searchAnimeInfo(querryinput: string): Promise<any | null> {
   try {
-    const response = await fetch(`https://api.jikan.moe/v4/anime?query=${encodeURIComponent(query)}&limit=1`);
+    const response = await fetch(`https://api.jikan.moe/v4/anime?query=${encodeURIComponent(querryinput)}&limit=1`);
     const data = await response.json();
     if (data.data && data.data.length > 0) {
       const anime = data.data[0];
@@ -165,10 +179,10 @@ async function searchAnimeInfo(query: string): Promise<any | null> {
   return null;
 }
 
-// Search manga
-async function searchManga(query: string): Promise<any | null> {
+// Search Manga Info
+async function searchManga(querryinput: string): Promise<any | null> {
   try {
-    const response = await fetch(`https://api.jikan.moe/v4/manga?query=${encodeURIComponent(query)}&limit=1`);
+    const response = await fetch(`https://api.jikan.moe/v4/manga?query=${encodeURIComponent(querryinput)}&limit=1`);
     const data = await response.json();
     if (data.data && data.data.length > 0) {
       const manga = data.data[0];
@@ -189,9 +203,9 @@ async function searchManga(query: string): Promise<any | null> {
   return null;
 }
 
-export async function querySage(input: string): Promise<AIResponse> {
-  const queryType = classifyQuery(input);
-  const lowerInput = input.toLowerCase();
+export async function querySage(querryinput: string): Promise<AIResponse> {
+  const queryType = classifyQuery(querryinput);
+  const lower = querryinput.toLowerCase();
 
   // ============================================
   // GREETING
@@ -207,24 +221,20 @@ export async function querySage(input: string): Promise<AIResponse> {
   // CHARACTER QUERY
   // ============================================
   if (queryType === "character") {
-    // Check local database first
-    const localChar = ANIME_DB.characters.find(c => 
-      lowerInput.includes(c.name.toLowerCase()) || 
-      lowerInput.includes(c.name.split(' ')[0].toLowerCase())
-    );
-
-    if (localChar) {
+    // Check exact match against dbkey first
+    const dbkey = checkExactDBMatch(querryinput, "character");
+    if (dbkey) {
       return {
-        text: `${localChar.name} of ${localChar.anime}. ${localChar.description} Known for wielding ${localChar.abilities.slice(0, 2).join(" and ")}.`,
-        relatedData: localChar,
+        text: `${(dbkey as Character).name} of ${(dbkey as Character).anime}. ${(dbkey as Character).description} Known for wielding ${(dbkey as Character).abilities.slice(0, 2).join(" and ")}.`,
+        relatedData: dbkey,
         mood: "serious",
       };
     }
 
-    // Search APIs if not found locally
+    // No exact match, search APIs
     const [jikanChar, anilistChar] = await Promise.all([
-      searchJikan(input),
-      searchAniList(input),
+      searchJikan(querryinput),
+      searchAniList(querryinput),
     ]);
 
     const charData = anilistChar || jikanChar;
@@ -253,21 +263,18 @@ export async function querySage(input: string): Promise<AIResponse> {
   // LORE / CONCEPT QUERY
   // ============================================
   if (queryType === "lore") {
-    // Check local lore database
-    const localLore = ANIME_DB.lore.find(l => 
-      lowerInput.includes(l.topic.toLowerCase())
-    );
-
-    if (localLore) {
+    // Check exact match against dbkey first
+    const dbkey = checkExactDBMatch(querryinput, "lore");
+    if (dbkey) {
       return {
-        text: `${localLore.topic}... a concept from ${localLore.anime}. ${localLore.description}`,
-        relatedData: localLore,
+        text: `${(dbkey as Lore).topic}... a concept from ${(dbkey as Lore).anime}. ${(dbkey as Lore).description}`,
+        relatedData: dbkey,
         mood: "mysterious",
       };
     }
 
-    // If not found, search for it as a character (sometimes lore is person-related)
-    const charData = await searchJikan(input);
+    // No exact match, search APIs
+    const charData = await searchJikan(querryinput);
     if (charData) {
       return {
         text: `The knowledge you seek is embodied in ${charData.name}. Their story reveals the lore you inquire about.`,
@@ -283,8 +290,8 @@ export async function querySage(input: string): Promise<AIResponse> {
   if (queryType === "ability") {
     // Search in local character abilities
     const charWithAbility = ANIME_DB.characters.find(c =>
-      c.abilities.some(a => lowerInput.includes(a.toLowerCase())) ||
-      lowerInput.split(' ').some(word => c.abilities.some(a => a.toLowerCase().includes(word.toLowerCase())))
+      c.abilities.some(a => lower.includes(a.toLowerCase())) ||
+      lower.split(' ').some(word => c.abilities.some(a => a.toLowerCase().includes(word.toLowerCase())))
     );
 
     if (charWithAbility) {
@@ -295,8 +302,8 @@ export async function querySage(input: string): Promise<AIResponse> {
       };
     }
 
-    // Search for character who might have this ability
-    const charData = await searchJikan(input);
+    // Search APIs
+    const charData = await searchJikan(querryinput);
     if (charData) {
       return {
         text: `${charData.name} possesses the power you inquire about. ${(charData.about || "").substring(0, 150)}`,
@@ -310,7 +317,7 @@ export async function querySage(input: string): Promise<AIResponse> {
   // ANIME SERIES QUERY
   // ============================================
   if (queryType === "anime") {
-    const animeData = await searchAnimeInfo(input);
+    const animeData = await searchAnimeInfo(querryinput);
     if (animeData) {
       return {
         text: `The chronicles of ${animeData.title} echo through time. ${animeData.synopsis?.slice(0, 150)}... A tale of ${animeData.genres?.slice(0, 2).join(" and ")}.`,
@@ -331,7 +338,7 @@ export async function querySage(input: string): Promise<AIResponse> {
   // MANGA QUERY
   // ============================================
   if (queryType === "manga") {
-    const mangaData = await searchManga(input);
+    const mangaData = await searchManga(querryinput);
     if (mangaData) {
       return {
         text: `The manga scrolls reveal: ${mangaData.title}. ${mangaData.synopsis?.slice(0, 150)}... A ${mangaData.genres?.join(", ")} masterpiece.`,
@@ -352,10 +359,10 @@ export async function querySage(input: string): Promise<AIResponse> {
   // FALLBACK: Try all APIs
   // ============================================
   const [jikanChar, anilistChar, animeInfo, mangaInfo] = await Promise.all([
-    searchJikan(input),
-    searchAniList(input),
-    searchAnimeInfo(input),
-    searchManga(input),
+    searchJikan(querryinput),
+    searchAniList(querryinput),
+    searchAnimeInfo(querryinput),
+    searchManga(querryinput),
   ]);
 
   const charData = anilistChar || jikanChar;
@@ -410,14 +417,14 @@ export async function querySage(input: string): Promise<AIResponse> {
   }
 
   // Easter Eggs
-  if (lowerInput.includes("power level")) {
+  if (lower.includes("power level")) {
     return {
       text: "It's over 9000!!! obviously.",
       mood: "excited",
     };
   }
   
-  if (lowerInput.includes("one piece")) {
+  if (lower.includes("one piece")) {
      return {
       text: "The One Piece... does it exist? Whitebeard says it does. I say, the journey is what matters.",
       mood: "mysterious",
