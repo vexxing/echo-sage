@@ -21,6 +21,53 @@ const FALLBACKS = [
   "That knowledge is beyond my current clearance level. Or maybe I just forgot.",
 ];
 
+// Query Classification
+type QueryType = "greeting" | "character" | "anime" | "manga" | "lore" | "ability" | "comparison" | "unknown";
+
+function classifyQuery(input: string): QueryType {
+  const lower = input.toLowerCase();
+
+  // Greeting detection
+  if (lower.match(/^(hi|hello|hey|greetings|what's\s?up|yo)/)) {
+    return "greeting";
+  }
+
+  // Ability/Power detection
+  if (lower.match(/\b(ability|power|skill|technique|move|jutsu|breathi ng|style|form|transformation)\b/i)) {
+    return "ability";
+  }
+
+  // Comparison detection
+  if (lower.match(/\b(vs|versus|who.*stronger|who.*win|fight.*who)\b/i)) {
+    return "comparison";
+  }
+
+  // Anime series detection
+  if (lower.match(/\b(anime|series|show|episode|season|arc)\b/i) || 
+      lower.match(/\b(bleach|naruto|gintama|godzilla|jujutsu|kaisen|fruits\s?basket|clannad)\b/i)) {
+    return "anime";
+  }
+
+  // Manga detection
+  if (lower.match(/\b(manga|chapter|issue|comic)\b/i)) {
+    return "manga";
+  }
+
+  // Lore/Concept detection
+  if (lower.match(/\b(what\s?is|explain|define|concept|system|power\s?system|world|universe)\b/i) ||
+      lower.match(/\b(nen|chakra|devil\s?fruit|domain\s?expansion|haki|geass|breathing|alchemy)\b/i)) {
+    return "lore";
+  }
+
+  // Character detection (who, tell me about, etc.)
+  if (lower.match(/\b(who\s?is|who\s?are|tell.*about|character|protagonist|hero|villain)\b/i)) {
+    return "character";
+  }
+
+  // Default to character for name-like queries
+  return "character";
+}
+
 // Jikan API (MAL Wrapper)
 async function searchJikan(query: string): Promise<any | null> {
   try {
@@ -30,6 +77,7 @@ async function searchJikan(query: string): Promise<any | null> {
       return {
         ...data.data[0],
         source: "Jikan",
+        type: "character",
       };
     }
   } catch (e) {
@@ -82,6 +130,7 @@ async function searchAniList(query: string): Promise<any | null> {
       return {
         ...data.data.Character,
         source: "AniList",
+        type: "character",
       };
     }
   } catch (e) {
@@ -141,61 +190,167 @@ async function searchManga(query: string): Promise<any | null> {
 }
 
 export async function querySage(input: string): Promise<AIResponse> {
+  const queryType = classifyQuery(input);
   const lowerInput = input.toLowerCase();
 
-  // Greetings
-  if (lowerInput.match(/^(hi|hello|hey|greetings)/)) {
+  // ============================================
+  // GREETING
+  // ============================================
+  if (queryType === "greeting") {
     return {
       text: GREETINGS[Math.floor(Math.random() * GREETINGS.length)],
       mood: "neutral",
     };
   }
 
-  // 1. Search Local DB (Instant)
-  const characterMatch = ANIME_DB.characters.find(c => 
-    lowerInput.includes(c.name.toLowerCase()) || 
-    lowerInput.includes(c.name.split(' ')[0].toLowerCase()) ||
-    (c.role && lowerInput.includes(c.role.toLowerCase()))
-  );
+  // ============================================
+  // CHARACTER QUERY
+  // ============================================
+  if (queryType === "character") {
+    // Check local database first
+    const localChar = ANIME_DB.characters.find(c => 
+      lowerInput.includes(c.name.toLowerCase()) || 
+      lowerInput.includes(c.name.split(' ')[0].toLowerCase())
+    );
 
-  if (characterMatch) {
-    if (lowerInput.includes("ability") || lowerInput.includes("skill") || lowerInput.includes("power")) {
+    if (localChar) {
       return {
-        text: `Ah, ${characterMatch.name}. Their prowess is legendary. They wield ${characterMatch.abilities.join(", ")}. A force to be reckoned with.`,
-        relatedData: characterMatch,
-        mood: "excited",
-      };
-    }
-    
-    if (lowerInput.includes("who is")) {
-       return {
-        text: `${characterMatch.name} from the realm of ${characterMatch.anime}. ${characterMatch.description}`,
-        relatedData: characterMatch,
+        text: `${localChar.name} of ${localChar.anime}. ${localChar.description} Known for wielding ${localChar.abilities.slice(0, 2).join(" and ")}.`,
+        relatedData: localChar,
         mood: "serious",
       };
     }
 
-    return {
-      text: `I know of ${characterMatch.name}. ${characterMatch.description} Their signature abilities include ${characterMatch.abilities[0]}.`,
-      relatedData: characterMatch,
-      mood: "neutral",
-    };
+    // Search APIs if not found locally
+    const [jikanChar, anilistChar] = await Promise.all([
+      searchJikan(input),
+      searchAniList(input),
+    ]);
+
+    const charData = anilistChar || jikanChar;
+    if (charData) {
+      const charName = charData.name?.full || charData.name || "Unknown";
+      const charDesc = charData.description || "A figure shrouded in mystery.";
+      const sanitized = charDesc.replace(/<[^>]*>/g, "").slice(0, 200);
+      
+      return {
+        text: `I sense ${charName} echoing across dimensions. ${sanitized}`,
+        relatedData: {
+          name: charName,
+          image: charData.image?.large || charData.images?.jpg?.image_url,
+          description: sanitized,
+          source: charData.source,
+          anime: charData.media?.edges?.[0]?.node?.title?.english || "Multiple Realms",
+          role: "Detected Entity",
+          abilities: ["Unknown"],
+        },
+        mood: "mysterious",
+      };
+    }
   }
 
-  // 2. Search Lore (Local)
-  const loreMatch = ANIME_DB.lore.find(l => 
-    lowerInput.includes(l.topic.toLowerCase())
-  );
+  // ============================================
+  // LORE / CONCEPT QUERY
+  // ============================================
+  if (queryType === "lore") {
+    // Check local lore database
+    const localLore = ANIME_DB.lore.find(l => 
+      lowerInput.includes(l.topic.toLowerCase())
+    );
 
-  if (loreMatch) {
-    return {
-      text: `The concept of ${loreMatch.topic} originating from ${loreMatch.anime}. ${loreMatch.description}`,
-      relatedData: loreMatch,
-      mood: "mysterious",
-    };
+    if (localLore) {
+      return {
+        text: `${localLore.topic}... a concept from ${localLore.anime}. ${localLore.description}`,
+        relatedData: localLore,
+        mood: "mysterious",
+      };
+    }
+
+    // If not found, search for it as a character (sometimes lore is person-related)
+    const charData = await searchJikan(input);
+    if (charData) {
+      return {
+        text: `The knowledge you seek is embodied in ${charData.name}. Their story reveals the lore you inquire about.`,
+        relatedData: charData,
+        mood: "mysterious",
+      };
+    }
   }
 
-  // 3. Multi-API Search (Parallel requests)
+  // ============================================
+  // ABILITY / POWER QUERY
+  // ============================================
+  if (queryType === "ability") {
+    // Search in local character abilities
+    const charWithAbility = ANIME_DB.characters.find(c =>
+      c.abilities.some(a => lowerInput.includes(a.toLowerCase())) ||
+      lowerInput.split(' ').some(word => c.abilities.some(a => a.toLowerCase().includes(word.toLowerCase())))
+    );
+
+    if (charWithAbility) {
+      return {
+        text: `That technique belongs to ${charWithAbility.name} from ${charWithAbility.anime}! ${charWithAbility.description} Their ability to execute ${charWithAbility.abilities[0]} is legendary.`,
+        relatedData: charWithAbility,
+        mood: "excited",
+      };
+    }
+
+    // Search for character who might have this ability
+    const charData = await searchJikan(input);
+    if (charData) {
+      return {
+        text: `${charData.name} possesses the power you inquire about. ${(charData.about || "").substring(0, 150)}`,
+        relatedData: charData,
+        mood: "excited",
+      };
+    }
+  }
+
+  // ============================================
+  // ANIME SERIES QUERY
+  // ============================================
+  if (queryType === "anime") {
+    const animeData = await searchAnimeInfo(input);
+    if (animeData) {
+      return {
+        text: `The chronicles of ${animeData.title} echo through time. ${animeData.synopsis?.slice(0, 150)}... A tale of ${animeData.genres?.slice(0, 2).join(" and ")}.`,
+        relatedData: {
+          title: animeData.title,
+          image: animeData.image,
+          anime: animeData.title,
+          description: animeData.synopsis?.slice(0, 150),
+          role: `${animeData.episodes || "?"} Episodes • Score: ${animeData.score}/10`,
+          abilities: animeData.genres || [],
+        },
+        mood: "excited",
+      };
+    }
+  }
+
+  // ============================================
+  // MANGA QUERY
+  // ============================================
+  if (queryType === "manga") {
+    const mangaData = await searchManga(input);
+    if (mangaData) {
+      return {
+        text: `The manga scrolls reveal: ${mangaData.title}. ${mangaData.synopsis?.slice(0, 150)}... A ${mangaData.genres?.join(", ")} masterpiece.`,
+        relatedData: {
+          title: mangaData.title,
+          image: mangaData.image,
+          anime: mangaData.title,
+          description: mangaData.synopsis?.slice(0, 150),
+          role: `${mangaData.chapters || "?"} Chapters • Status: ${mangaData.status}`,
+          abilities: mangaData.genres || [],
+        },
+        mood: "mysterious",
+      };
+    }
+  }
+
+  // ============================================
+  // FALLBACK: Try all APIs
+  // ============================================
   const [jikanChar, anilistChar, animeInfo, mangaInfo] = await Promise.all([
     searchJikan(input),
     searchAniList(input),
@@ -203,20 +358,18 @@ export async function querySage(input: string): Promise<AIResponse> {
     searchManga(input),
   ]);
 
-  // Prefer AniList over Jikan for character data
   const charData = anilistChar || jikanChar;
-
   if (charData) {
     const charName = charData.name?.full || charData.name || "Unknown";
     const charDesc = charData.description || "A figure shrouded in mystery.";
-    const sanitizedDesc = charDesc.replace(/<[^>]*>/g, "").slice(0, 200);
+    const sanitized = charDesc.replace(/<[^>]*>/g, "").slice(0, 200);
     
     return {
-      text: `Ah, I sense the presence of ${charName} across the dimensional rifts. ${sanitizedDesc}`,
+      text: `I sense ${charName} across dimensions. ${sanitized}`,
       relatedData: {
         name: charName,
         image: charData.image?.large || charData.images?.jpg?.image_url,
-        description: sanitizedDesc,
+        description: sanitized,
         source: charData.source,
         anime: charData.media?.edges?.[0]?.node?.title?.english || "Multiple Realms",
         role: "Detected Entity",
@@ -228,13 +381,13 @@ export async function querySage(input: string): Promise<AIResponse> {
 
   if (animeInfo) {
     return {
-      text: `The chronicles of ${animeInfo.title} echo through time. ${animeInfo.synopsis?.slice(0, 150)}... A tale of ${animeInfo.genres?.slice(0, 2).join(" and ")}.`,
+      text: `The chronicles of ${animeInfo.title} echo through time. ${animeInfo.synopsis?.slice(0, 150)}...`,
       relatedData: {
         title: animeInfo.title,
         image: animeInfo.image,
         anime: animeInfo.title,
         description: animeInfo.synopsis?.slice(0, 150),
-        role: `${animeInfo.episodes || "?"} Episodes • Score: ${animeInfo.score}/10`,
+        role: `${animeInfo.episodes || "?"} Episodes`,
         abilities: animeInfo.genres || [],
       },
       mood: "excited",
@@ -243,13 +396,13 @@ export async function querySage(input: string): Promise<AIResponse> {
 
   if (mangaInfo) {
     return {
-      text: `The manga scrolls reveal: ${mangaInfo.title}. ${mangaInfo.synopsis?.slice(0, 150)}... A ${mangaInfo.genres?.join(", ")} masterpiece.`,
+      text: `The manga scrolls reveal: ${mangaInfo.title}. ${mangaInfo.synopsis?.slice(0, 150)}...`,
       relatedData: {
         title: mangaInfo.title,
         image: mangaInfo.image,
         anime: mangaInfo.title,
         description: mangaInfo.synopsis?.slice(0, 150),
-        role: `${mangaInfo.chapters || "?"} Chapters • Status: ${mangaInfo.status}`,
+        role: `${mangaInfo.chapters || "?"} Chapters`,
         abilities: mangaInfo.genres || [],
       },
       mood: "mysterious",
